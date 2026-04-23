@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meraki WiFi Heatmap Planner</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0f1117;color:#e2e8f0;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+/* Header */
+#hdr{display:flex;align-items:center;gap:12px;padding:10px 16px;background:#141820;border-bottom:1px solid #2a3040}
+#hdr .logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;color:#67aaf9}
+#hdr .logo svg{width:22px;height:22px}
+#hdr .subtitle{font-size:11px;color:#64748b;margin-left:4px}
+#hdr-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.hbadge{padding:3px 10px;border-radius:20px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.hbadge.green{background:#14532d;color:#4ade80}
+.hbadge.blue{background:#1e3a5f;color:#60a5fa}
+
+/* Layout */
+#app{display:flex;flex:1;overflow:hidden}
+#sidebar{width:230px;min-width:230px;background:#141820;border-right:1px solid #2a3040;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+#main{flex:1;position:relative;overflow:hidden;background:#1a1f2e;cursor:crosshair}
+
+/* Sidebar sections */
+.sec{display:flex;flex-direction:column;gap:6px}
+.sec-lbl{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:#475569}
+select,input[type=range]{width:100%}
+select{padding:5px 8px;font-size:12px;border-radius:6px;border:1px solid #2a3040;background:#1e2535;color:#e2e8f0;outline:none}
+select:focus{border-color:#3b82f6}
+.rrow{display:flex;align-items:center;gap:6px}
+.rrow input[type=range]{flex:1;accent-color:#3b82f6}
+.rval{font-size:11px;font-weight:600;min-width:38px;text-align:right;color:#94a3b8}
+.btn{width:100%;padding:6px 10px;font-size:12px;border-radius:6px;cursor:pointer;border:1px solid #2a3040;background:#1e2535;color:#e2e8f0;text-align:left}
+.btn:hover{background:#252e42;border-color:#3b82f6}
+.btn-upload{border-style:dashed;color:#3b82f6;text-align:center;border-color:#1e3a5f;background:#111827}
+.btn-upload:hover{background:#1a2540}
+.btn-danger{color:#ef4444;border-color:#3f1515;background:#1a0808}
+.btn-danger:hover{background:#250f0f}
+input[type=file]{display:none}
+.mode-row{display:flex;gap:4px}
+.mbtn{flex:1;padding:5px 8px;font-size:11px;border-radius:6px;cursor:pointer;border:1px solid #2a3040;background:#1e2535;color:#64748b}
+.mbtn.active{background:#1e3a5f;color:#60a5fa;border-color:#2563eb;font-weight:600}
+
+/* AP list */
+#ap-list{display:flex;flex-direction:column;gap:3px;max-height:140px;overflow-y:auto}
+.ap-item{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:6px;font-size:11px;border:1px solid #2a3040;background:#111827}
+.ap-item:hover{border-color:#3b4d6a}
+.apdot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.ap-info{flex:1;color:#cbd5e1}
+.ap-sub{font-size:10px;color:#475569}
+.rm-btn{cursor:pointer;color:#ef4444;font-size:16px;line-height:1;padding:0 2px;opacity:.7}
+.rm-btn:hover{opacity:1}
+
+/* Stats */
+.stat-row{display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px solid #1e2535;font-size:11px}
+.stat-row:last-child{border:none}
+.stat-lbl{color:#64748b;display:flex;align-items:center;gap:5px}
+.sdot{width:7px;height:7px;border-radius:50%;display:inline-block}
+.stat-val{font-weight:600;color:#e2e8f0}
+
+/* Legend */
+.leg-bar{height:10px;border-radius:4px;background:linear-gradient(to right,#dc3c32,#ff6620,#ffa020,#ffe040,#60c850,#30e890)}
+.leg-lbl{display:flex;justify-content:space-between;font-size:9px;color:#475569;margin-top:2px}
+
+/* Map elements */
+#floor-img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;display:none}
+#heatmap-canvas{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}
+#ap-layer{position:absolute;top:0;left:0;width:100%;height:100%}
+.grid-bg{position:absolute;top:0;left:0;width:100%;height:100%;background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:40px 40px}
+
+/* Drop hint */
+#drop-hint{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
+.dh-icon{font-size:48px;opacity:.25;margin-bottom:12px}
+.dh-title{font-size:14px;font-weight:600;color:#94a3b8;margin-bottom:6px}
+.dh-sub{font-size:11px;color:#475569}
+.dh-keys{margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.key{padding:3px 8px;border-radius:4px;background:#1e2535;border:1px solid #2a3040;font-size:10px;color:#64748b}
+
+/* AP Marker */
+.ap-marker{position:absolute;width:28px;height:28px;transform:translate(-50%,-50%);cursor:move;display:flex;align-items:center;justify-content:center;border-radius:50%;border:2px solid rgba(255,255,255,.9);user-select:none;z-index:10;transition:box-shadow .15s}
+.ap-marker:hover{box-shadow:0 0 0 4px rgba(96,165,250,.4)}
+.ap-marker.selected{box-shadow:0 0 0 4px rgba(250,204,21,.5);border-color:#fcd34d}
+.ap-label{position:absolute;top:32px;left:50%;transform:translateX(-50%);font-size:9px;font-weight:600;white-space:nowrap;background:rgba(0,0,0,.7);color:#fff;padding:1px 5px;border-radius:3px;pointer-events:none}
+
+/* Context menu */
+#ctx-menu{position:absolute;display:none;z-index:200;background:#1e2535;border:1px solid #3b4d6a;border-radius:8px;padding:4px;min-width:160px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.ctx-hdr{padding:6px 10px;font-size:10px;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid #2a3040;margin-bottom:2px}
+.ctx-item{display:flex;align-items:center;gap:8px;padding:6px 10px;font-size:12px;cursor:pointer;border-radius:5px;color:#cbd5e1}
+.ctx-item:hover{background:#252e42}
+.ctx-item.danger{color:#f87171}
+
+/* Tooltip */
+#tooltip{position:absolute;display:none;z-index:300;background:rgba(20,24,32,.95);border:1px solid #3b4d6a;border-radius:6px;padding:5px 10px;font-size:11px;color:#cbd5e1;pointer-events:none}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:#111}
+::-webkit-scrollbar-thumb{background:#2a3040;border-radius:2px}
+</style>
+</head>
+<body>
+
+<div id="hdr">
+  <div class="logo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#67aaf9" stroke-width="2">
+      <path d="M1.5 8.5C5 5 8.5 3 12 3s7 2 10.5 5.5"/>
+      <path d="M4.5 12c2-2 4.5-3.5 7.5-3.5s5.5 1.5 7.5 3.5"/>
+      <path d="M7.5 15.5c1.2-1.2 2.8-2 4.5-2s3.3.8 4.5 2"/>
+      <circle cx="12" cy="19.5" r="1.5" fill="#67aaf9" stroke="none"/>
+    </svg>
+    Meraki WiFi Heatmap Planner
+  </div>
+  <span class="subtitle">Cisco Meraki · Signal Coverage Simulator</span>
+  <div id="hdr-right">
+    <span class="hbadge green" id="ap-badge">0 APs</span>
+    <span class="hbadge blue" id="mode-badge">Place AP</span>
+  </div>
+</div>
+
+<div id="app">
+<div id="sidebar">
+
+  <div class="sec">
+    <div class="sec-lbl">Floor plan</div>
+    <button class="btn btn-upload" onclick="document.getElementById('fp-file').click()">&#8593; Upload floor plan image</button>
+    <input type="file" id="fp-file" accept="image/*">
+  </div>
+
+  <div class="sec">
+    <div class="sec-lbl">AP model</div>
+    <select id="sel-model">
+      <option value="MR28">MR28 — Entry dual-band (23 dBm)</option>
+      <option value="MR36" selected>MR36 — Standard dual-band (26 dBm)</option>
+      <option value="MR36H">MR36H — Wall plate (20 dBm)</option>
+      <option value="MR46">MR46 — High-density 4×4 (29 dBm)</option>
+      <option value="MR56">MR56 — Ultra HD 8×8 (29 dBm)</option>
+      <option value="MR57">MR57 — Tri-band WiFi 6E (29 dBm)</option>
+      <option value="MR76">MR76 — Outdoor (30 dBm)</option>
+      <option value="MR86">MR86 — Outdoor Enterprise (30 dBm)</option>
+    </select>
+  </div>
+
+  <div class="sec">
+    <div class="sec-lbl">Frequency band</div>
+    <select id="sel-band">
+      <option value="2.4">2.4 GHz (longer range)</option>
+      <option value="5" selected>5 GHz (standard)</option>
+      <option value="6">6 GHz — WiFi 6E</option>
+    </select>
+  </div>
+
+  <div class="sec">
+    <div class="sec-lbl">Environment / path loss</div>
+    <select id="sel-env">
+      <option value="2.0">Warehouse / open space (n=2.0)</option>
+      <option value="2.5">Open office / cubicles (n=2.5)</option>
+      <option value="3.0" selected>Mixed office / glass (n=3.0)</option>
+      <option value="3.5">Dense partitions / drywall (n=3.5)</option>
+      <option value="4.0">Concrete / hospital (n=4.0)</option>
+    </select>
+  </div>
+
+  <div class="sec">
+    <div class="sec-lbl">Scale (m per pixel)</div>
+    <div class="rrow">
+      <span style="font-size:10px;color:#475569">1px =</span>
+      <input type="range" id="rng-scale" min="1" max="50" value="10" step="1">
+      <span class="rval" id="out-scale">0.10m</span>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-lbl">Heatmap opacity</div>
+    <div class="rrow">
+      <input type="range" id="rng-opacity" min="15" max="90" value="65" step="1">
+      <span class="rval" id="out-opacity">65%</span>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-lbl">Mode</div>
+    <div class="mode-row">
+      <button class="mbtn active" id="mbtn-add" onclick="setMode('add')">&#43; Place AP</button>
+      <button class="mbtn" id="mbtn-del" onclick="setMode('del')">&#10005; Remove</button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-lbl">Placed APs (<span id="ap-count">0</span>)</div>
+    <div id="ap-list"><div style="font-size:11px;color:#375169;padding:4px 0">No APs placed yet</div></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-lbl">Coverage statistics</div>
+    <div class="stat-row">
+      <span class="stat-lbl"><span class="sdot" style="background:#30e890"></span>Excellent (&gt;-50 dBm)</span>
+      <span class="stat-val" id="st-ex">—</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-lbl"><span class="sdot" style="background:#90d830"></span>Good (-50 to -65)</span>
+      <span class="stat-val" id="st-gd">—</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-lbl"><span class="sdot" style="background:#ffa020"></span>Fair (-65 to -75)</span>
+      <span class="stat-val" id="st-fr">—</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-lbl"><span class="sdot" style="background:#ff5020"></span>Weak (-75 to -85)</span>
+      <span class="stat-val" id="st-wk">—</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-lbl"><span class="sdot" style="background:#475569"></span>No signal (&lt;-85)</span>
+      <span class="stat-val" id="st-no">—</span>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-lbl">Signal strength legend</div>
+    <div class="leg-bar"></div>
+    <div class="leg-lbl">
+      <span>-85</span><span>-75</span><span>-65</span><span>-50</span><span>Exc.</span>
+    </div>
+  </div>
+
+  <div class="sec" style="margin-top:auto">
+    <button class="btn btn-danger" onclick="clearAll()">&#10005; Clear all APs</button>
+  </div>
+
+</div>
+
+<div id="main">
+  <div class="grid-bg" id="grid-bg"></div>
+  <div id="drop-hint">
+    <div class="dh-icon">&#9651;</div>
+    <div class="dh-title">Upload a floor plan to get started</div>
+    <div class="dh-sub">or click anywhere to place APs on the grid</div>
+    <div class="dh-keys">
+      <span class="key">Left-click: place AP</span>
+      <span class="key">Drag: move AP</span>
+      <span class="key">Right-click: options</span>
+    </div>
+  </div>
+  <img id="floor-img" alt="Floor plan">
+  <canvas id="heatmap-canvas"></canvas>
+  <div id="ap-layer"></div>
+  <div id="tooltip"></div>
+  <div id="ctx-menu">
+    <div class="ctx-hdr" id="ctx-title">AP Details</div>
+    <div class="ctx-item" id="ctx-info-row" style="border-bottom:1px solid #2a3040;margin-bottom:2px;cursor:default;color:#94a3b8">—</div>
+    <div class="ctx-item danger" onclick="ctxRemove()">&#10005; &nbsp;Remove this AP</div>
+  </div>
+</div>
+</div>
+
+<script>
+const AP_DB = {
+  MR28:  {tx:23, color:'#2a8c55', bands:['2.4','5'],         maxEIRP:23},
+  MR36:  {tx:26, color:'#1a6fcc', bands:['2.4','5'],         maxEIRP:26},
+  MR36H: {tx:20, color:'#7c3ab8', bands:['2.4','5'],         maxEIRP:20},
+  MR46:  {tx:29, color:'#c46a12', bands:['2.4','5'],         maxEIRP:29},
+  MR56:  {tx:29, color:'#0d8c82', bands:['2.4','5'],         maxEIRP:29},
+  MR57:  {tx:29, color:'#8c4a1a', bands:['2.4','5','6'],     maxEIRP:29},
+  MR76:  {tx:30, color:'#8c2020', bands:['2.4','5'],         maxEIRP:30},
+  MR86:  {tx:30, color:'#1a4a8c', bands:['2.4','5'],         maxEIRP:30},
+};
+
+let aps=[], mode='add', apId=0, ctxApId=null, raf=null;
+
+const canvas = document.getElementById('heatmap-canvas');
+const ctx    = canvas.getContext('2d');
+const mainEl = document.getElementById('main');
+const tooltip= document.getElementById('tooltip');
+
+/* ---- Getters ---- */
+function gModel(){ return document.getElementById('sel-model').value; }
+function gBand(){  return parseFloat(document.getElementById('sel-band').value); }
+function gN(){     return parseFloat(document.getElementById('sel-env').value); }
+function gScale(){ return parseInt(document.getElementById('rng-scale').value)/100; }
+function gOpacity(){ return parseInt(document.getElementById('rng-opacity').value)/100; }
+
+/* ---- Signal model ---- */
+function fsplAt1m(fGHz){
+  // Free-space path loss at 1 meter: 20*log10(4*pi*f/c)
+  return 20*Math.log10(4*Math.PI*fGHz*1e9/3e8);
+}
+
+function computeRSSI(txDbm, dPx){
+  const dm = Math.max(dPx * gScale(), 0.25); // distance in meters
+  const n  = gN();
+  const pl = fsplAt1m(gBand()) + 10*n*Math.log10(dm);
+  return txDbm - pl;
+}
+
+function rssiToRGBA(r, alpha){
+  const a = Math.round(alpha*255);
+  if(r > -50) return [30,  232, 140, a];
+  if(r > -60) return [120, 220, 50,  a];
+  if(r > -65) return [200, 220, 20,  a];
+  if(r > -70) return [255, 180, 20,  a];
+  if(r > -75) return [255, 110, 20,  a];
+  if(r > -80) return [230, 50,  30,  a];
+  if(r > -85) return [160, 20,  20,  a];
+  return [0, 0, 0, 0];
+}
+
+/* ---- Heatmap rendering ---- */
+function drawHeatmap(){
+  const W=canvas.width, H=canvas.height;
+  ctx.clearRect(0,0,W,H);
+  if(!aps.length) return;
+
+  const alpha  = gOpacity();
+  const step   = 4;
+  const imgData= ctx.createImageData(W,H);
+  const data   = imgData.data;
+  let cnt=[0,0,0,0,0];
+
+  for(let y=0;y<H;y+=step){
+    for(let x=0;x<W;x+=step){
+      let best=-999;
+      for(const ap of aps){
+        const d=Math.sqrt((x-ap.x)**2+(y-ap.y)**2);
+        const r=computeRSSI(ap.tx, d);
+        if(r>best) best=r;
+      }
+      const col=rssiToRGBA(best, alpha);
+      const cat= best>-50?0: best>-65?1: best>-75?2: best>-85?3: 4;
+      cnt[cat]++;
+      for(let dy=0;dy<step&&y+dy<H;dy++){
+        for(let dx=0;dx<step&&x+dx<W;dx++){
+          const i=((y+dy)*W+(x+dx))*4;
+          data[i]=col[0];data[i+1]=col[1];data[i+2]=col[2];data[i+3]=col[3];
+        }
+      }
+    }
+  }
+  ctx.putImageData(imgData,0,0);
+  updateStats(cnt);
+}
+
+function updateStats(cnt){
+  const tot=cnt.reduce((a,b)=>a+b,1);
+  ['st-ex','st-gd','st-fr','st-wk','st-no'].forEach((id,i)=>{
+    document.getElementById(id).textContent=Math.round(cnt[i]/tot*100)+'%';
+  });
+}
+
+function schedRedraw(){
+  if(raf) cancelAnimationFrame(raf);
+  raf=requestAnimationFrame(drawHeatmap);
+}
+
+function resizeCanvas(){
+  canvas.width=mainEl.clientWidth;
+  canvas.height=mainEl.clientHeight;
+  schedRedraw();
+}
+
+/* ---- Mode ---- */
+function setMode(m){
+  mode=m;
+  document.getElementById('mbtn-add').classList.toggle('active',m==='add');
+  document.getElementById('mbtn-del').classList.toggle('active',m==='del');
+  mainEl.style.cursor=m==='del'?'not-allowed':'crosshair';
+  document.getElementById('mode-badge').textContent=m==='add'?'Place AP':'Remove mode';
+}
+
+/* ---- Place AP ---- */
+function placeAP(x,y){
+  const model=gModel();
+  const spec=AP_DB[model];
+  const id=++apId;
+  const ap={id,x,y,model,tx:spec.tx,color:spec.color};
+  aps.push(ap);
+  renderMarker(ap);
+  refreshList();
+  schedRedraw();
+}
+
+/* ---- AP Marker DOM ---- */
+function renderMarker(ap){
+  const el=document.createElement('div');
+  el.className='ap-marker';
+  el.id='apm'+ap.id;
+  el.style.left=ap.x+'px';
+  el.style.top=ap.y+'px';
+  el.style.background=ap.color;
+
+  el.innerHTML=`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.95)" stroke-width="2.5" stroke-linecap="round">
+    <path d="M1.5 8.5C5.2 4.8 8.8 3 12 3s6.8 1.8 10.5 5.5"/>
+    <path d="M5 12c1.8-1.8 4.2-3 7-3s5.2 1.2 7 3"/>
+    <path d="M8.5 15.5c1-1 2.1-1.5 3.5-1.5s2.5.5 3.5 1.5"/>
+    <circle cx="12" cy="19.5" r="1.3" fill="white" stroke="none"/>
+  </svg>`;
+
+  const lbl=document.createElement('div');
+  lbl.className='ap-label';
+  lbl.textContent=ap.model;
+  el.appendChild(lbl);
+
+  // Drag
+  let drag=false,sx,sy,ox,oy;
+  el.addEventListener('mousedown',e=>{
+    if(mode==='del'){ removeAP(ap.id); return; }
+    drag=true; sx=e.clientX; sy=e.clientY; ox=ap.x; oy=ap.y;
+    el.classList.add('selected');
+    e.stopPropagation(); e.preventDefault();
+  });
+  document.addEventListener('mousemove',e=>{
+    if(!drag) return;
+    const rect=mainEl.getBoundingClientRect();
+    ap.x=Math.max(0,Math.min(canvas.width, ox+e.clientX-sx));
+    ap.y=Math.max(0,Math.min(canvas.height,oy+e.clientY-sy));
+    el.style.left=ap.x+'px'; el.style.top=ap.y+'px';
+    schedRedraw();
+  });
+  document.addEventListener('mouseup',()=>{
+    if(drag){ drag=false; el.classList.remove('selected'); }
+  });
+
+  // Hover tooltip
+  el.addEventListener('mouseenter',e=>{
+    const r=mainEl.getBoundingClientRect();
+    const rx=computeRSSI(ap.tx,0.5); // approx at ~0 dist clamp
+    tooltip.style.display='block';
+    tooltip.style.left=(ap.x+16)+'px';
+    tooltip.style.top=(ap.y-10)+'px';
+    tooltip.innerHTML=`<b>${ap.model}</b> · ${ap.tx} dBm TX · ${gBand()} GHz<br>n=${gN()} · scale=${gScale().toFixed(2)}m/px`;
+  });
+  el.addEventListener('mouseleave',()=>{ tooltip.style.display='none'; });
+
+  // Right-click context menu
+  el.addEventListener('contextmenu',e=>{
+    e.preventDefault(); e.stopPropagation();
+    ctxApId=ap.id;
+    const menu=document.getElementById('ctx-menu');
+    document.getElementById('ctx-title').textContent=`${ap.model}`;
+    document.getElementById('ctx-info-row').textContent=`TX: ${ap.tx} dBm · Band: ${gBand()} GHz`;
+    const rect=mainEl.getBoundingClientRect();
+    const cx=e.clientX-rect.left, cy=e.clientY-rect.top;
+    menu.style.left=Math.min(cx, mainEl.clientWidth-170)+'px';
+    menu.style.top=Math.min(cy, mainEl.clientHeight-90)+'px';
+    menu.style.display='block';
+  });
+
+  document.getElementById('ap-layer').appendChild(el);
+}
+
+function removeAP(id){
+  aps=aps.filter(a=>a.id!==id);
+  const el=document.getElementById('apm'+id);
+  if(el) el.remove();
+  refreshList();
+  schedRedraw();
+}
+
+function ctxRemove(){
+  document.getElementById('ctx-menu').style.display='none';
+  if(ctxApId) removeAP(ctxApId);
+  ctxApId=null;
+}
+
+function refreshList(){
+  const cnt=aps.length;
+  document.getElementById('ap-count').textContent=cnt;
+  document.getElementById('ap-badge').textContent=cnt+' AP'+(cnt!==1?'s':'');
+  const list=document.getElementById('ap-list');
+  list.innerHTML='';
+  if(!cnt){
+    list.innerHTML='<div style="font-size:11px;color:#375169;padding:4px 0">No APs placed yet</div>';
+    ['st-ex','st-gd','st-fr','st-wk','st-no'].forEach(id=>document.getElementById(id).textContent='—');
+    return;
+  }
+  aps.forEach(ap=>{
+    const item=document.createElement('div');
+    item.className='ap-item';
+    item.innerHTML=`
+      <div class="apdot" style="background:${ap.color}"></div>
+      <div style="flex:1">
+        <div class="ap-info">${ap.model}</div>
+        <div class="ap-sub">${ap.tx} dBm TX</div>
+      </div>
+      <span class="rm-btn" onclick="removeAP(${ap.id})" title="Remove">&#215;</span>`;
+    list.appendChild(item);
+  });
+}
+
+function clearAll(){
+  if(aps.length && !confirm('Remove all '+aps.length+' placed APs?')) return;
+  aps=[];
+  document.getElementById('ap-layer').innerHTML='';
+  refreshList();
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+}
+
+/* ---- Events ---- */
+mainEl.addEventListener('click',e=>{
+  if(mode!=='add') return;
+  const rect=mainEl.getBoundingClientRect();
+  placeAP(e.clientX-rect.left, e.clientY-rect.top);
+});
+
+mainEl.addEventListener('contextmenu',e=>e.preventDefault());
+
+document.addEventListener('click',e=>{
+  const menu=document.getElementById('ctx-menu');
+  if(!menu.contains(e.target)) menu.style.display='none';
+});
+
+/* ---- Floor plan upload ---- */
+document.getElementById('fp-file').addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const img=document.getElementById('floor-img');
+  img.src=URL.createObjectURL(f);
+  img.style.display='block';
+  document.getElementById('drop-hint').style.display='none';
+  document.getElementById('grid-bg').style.opacity='0.03';
+  e.target.value='';
+});
+
+/* ---- Drag & drop floor plan ---- */
+mainEl.addEventListener('dragover',e=>{ e.preventDefault(); mainEl.style.outline='2px dashed #3b82f6'; });
+mainEl.addEventListener('dragleave',()=>{ mainEl.style.outline=''; });
+mainEl.addEventListener('drop',e=>{
+  e.preventDefault(); mainEl.style.outline='';
+  const f=e.dataTransfer.files[0];
+  if(f && f.type.startsWith('image/')){
+    const img=document.getElementById('floor-img');
+    img.src=URL.createObjectURL(f);
+    img.style.display='block';
+    document.getElementById('drop-hint').style.display='none';
+    document.getElementById('grid-bg').style.opacity='0.03';
+  }
+});
+
+/* ---- Controls change ---- */
+document.getElementById('rng-scale').addEventListener('input',()=>{
+  document.getElementById('out-scale').textContent=(gScale()).toFixed(2)+'m';
+  schedRedraw();
+});
+document.getElementById('rng-opacity').addEventListener('input',()=>{
+  document.getElementById('out-opacity').textContent=document.getElementById('rng-opacity').value+'%';
+  schedRedraw();
+});
+['sel-band','sel-env'].forEach(id=>{
+  document.getElementById(id).addEventListener('change',schedRedraw);
+});
+
+/* ---- Resize ---- */
+new ResizeObserver(resizeCanvas).observe(mainEl);
+resizeCanvas();
+</script>
+</body>
+</html>

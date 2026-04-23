@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meraki RF Heatmap Planner</title>
+<link rel="stylesheet" href="css/app.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs" type="module"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+  import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs').then(mod => {
+    window.pdfjsLib = mod;
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs';
+  });
+</script>
+</head>
+<body>
+
+<!-- ===== HEADER ===== -->
+<header id="header">
+  <button class="sidebar-toggle" id="sidebar-toggle" title="Toggle Sidebar">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+  </button>
+  <div class="hdr-brand">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M5.64 5.64a9 9 0 010 12.73M18.36 5.64a9 9 0 010 12.73"/><path d="M2.1 2.1a13.5 13.5 0 000 19.8M21.9 2.1a13.5 13.5 0 010 19.8"/></svg>
+    <span class="brand-name">Meraki RF Planner</span>
+    <span class="brand-tag">ENTERPRISE CONSOLE V2.0</span>
+  </div>
+  <div class="hdr-tabs">
+    <button class="htab active" data-view="design">Design</button>
+    <button class="htab" data-view="analyze">Analyze</button>
+    <button class="htab" data-view="report">Report</button>
+  </div>
+  <div class="hdr-actions">
+    <button class="hdr-btn" onclick="App.showShortcuts()" title="Keyboard Shortcuts">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><line x1="6" y1="10" x2="6" y2="10.01"/><line x1="10" y1="10" x2="10" y2="10.01"/><line x1="14" y1="10" x2="14" y2="10.01"/><line x1="18" y1="10" x2="18" y2="10.01"/><line x1="8" y1="14" x2="16" y2="14"/></svg>
+    </button>
+    <button class="hdr-btn" onclick="App.exportHeatmapImage()" title="Export Heatmap">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    </button>
+    <button class="hdr-btn" onclick="App.toggleFullscreen()" title="Fullscreen">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+    </button>
+    <div class="hdr-divider"></div>
+    <span class="hdr-badge green">AI Ready</span>
+    <span class="hdr-badge purple">DeepSeek V3</span>
+  </div>
+</header>
+
+<!-- ===== APP LAYOUT ===== -->
+<div id="app">
+
+<!-- ===== SIDEBAR ===== -->
+<aside id="sidebar">
+  <!-- Mode -->
+  <div class="sb-section">
+    <div class="sb-title">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+      MODE
+    </div>
+    <div class="mode-grid">
+      <button class="mbtn active" id="mbtn-add" data-mode="add" title="Place AP (A)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <span>Add AP</span>
+      </button>
+      <button class="mbtn" id="mbtn-move" data-mode="move" title="Move AP (M)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>
+        <span>Move</span>
+      </button>
+      <button class="mbtn" id="mbtn-del" data-mode="del" title="Remove AP (D)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        <span>Delete</span>
+      </button>
+      <button class="mbtn" id="mbtn-wall" data-mode="wall" title="Draw Walls (W)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
+        <span>Wall</span>
+      </button>
+      <button class="mbtn" id="mbtn-measure" data-mode="measure" title="Measure Distance (R)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h4l2-4 4 8 2-4h8"/></svg>
+        <span>Measure</span>
+      </button>
+      <button class="mbtn" id="mbtn-calibrate" data-mode="calibrate" title="Calibrate Scale (C)" style="border-color:#22c55e55">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 2l20 20"/><path d="M2 2v6h6"/><path d="M22 22v-6h-6"/><line x1="8" y1="2" x2="8" y2="5"/><line x1="14" y1="2" x2="14" y2="5"/></svg>
+        <span>Calibrate</span>
+      </button>
+      <button class="mbtn" id="mbtn-inspect" data-mode="inspect" title="Inspect Signal (I)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
+        <span>Inspect</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- AP Configuration -->
+  <div class="sb-section">
+    <div class="sb-title">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1.5 8.5C5.2 4.8 8.8 3 12 3s6.8 1.8 10.5 5.5"/><path d="M5 12c1.8-1.8 4.2-3 7-3s5.2 1.2 7 3"/><circle cx="12" cy="18" r="2"/></svg>
+      ACCESS POINT
+    </div>
+    <div class="sb-field">
+      <label>Model</label>
+      <select id="sel-model">
+        <option value="MR28">MR28 — Entry Indoor (WiFi 6)</option>
+        <option value="MR33">MR33 — Small/Medium</option>
+        <option value="MR36" selected>MR36 — Standard Dual-Band</option>
+        <option value="MR36H">MR36H — Hospitality Wall Plate</option>
+        <option value="MR44">MR44 — Wi-Fi 6 Indoor</option>
+        <option value="MR46">MR46 — High Density 4×4</option>
+        <option value="MR46E">MR46E — External Antenna</option>
+        <option value="MR56">MR56 — Ultra HD 8×8</option>
+        <option value="MR57">MR57 — WiFi 6E Tri-Band</option>
+        <option value="MR76">MR76 — Rugged Outdoor IP67</option>
+        <option value="MR78">MR78 — Premium Outdoor</option>
+        <option value="MR86">MR86 — Enterprise Outdoor 8×8</option>
+      </select>
+    </div>
+    <div class="sb-field">
+      <label>Power Override (dBm)</label>
+      <div class="field-row">
+        <input type="range" id="rng-power" min="5" max="30" value="0" data-auto="true">
+        <span class="field-val" id="out-power">Auto</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- RF Settings -->
+  <div class="sb-section">
+    <div class="sb-title">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>
+      RF SETTINGS
+    </div>
+    <div class="sb-field">
+      <label>Band</label>
+      <select id="sel-band">
+        <option value="2.4">2.4 GHz</option>
+        <option value="5" selected>5 GHz</option>
+        <option value="6">6 GHz (WiFi 6E)</option>
+      </select>
+    </div>
+    <div class="sb-field">
+      <label>Environment</label>
+      <select id="sel-env">
+        <option value="2.0">Free Space (n=2.0)</option>
+        <option value="2.5">Open Office (n=2.5)</option>
+        <option value="3.0" selected>Office w/ Walls (n=3.0)</option>
+        <option value="3.5">Dense Office (n=3.5)</option>
+        <option value="4.0">Warehouse (n=4.0)</option>
+        <option value="4.5">Hospital / Complex (n=4.5)</option>
+      </select>
+    </div>
+    <div class="sb-field">
+      <label>Heatmap Mode</label>
+      <select id="sel-heatmode">
+        <option value="rssi" selected>RSSI Signal Strength</option>
+        <option value="snr">SNR (Signal-to-Noise)</option>
+        <option value="capacity">Channel Capacity</option>
+      </select>
+    </div>
+    <div class="sb-field">
+      <label>Scale <span class="field-val" id="out-scale">0.10 m/px</span></label>
+      <input type="range" id="rng-scale" min="1" max="50" value="10">
+    </div>
+    <div class="sb-field">
+      <label>Opacity <span class="field-val" id="out-opacity">65%</span></label>
+      <input type="range" id="rng-opacity" min="10" max="100" value="65">
+    </div>
+    <div class="sb-field">
+      <label class="cb-label"><input type="checkbox" id="chk-grid" checked> Show Grid</label>
+      <label class="cb-label"><input type="checkbox" id="chk-radius"> Show AP Radius</label>
+      <label class="cb-label"><input type="checkbox" id="chk-snap"> Grid Snap</label>
+    </div>
+  </div>
+
+  <!-- Wall Material -->
+  <div class="sb-section" id="wall-section">
+    <div class="sb-title">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
+      WALL MATERIAL
+    </div>
+    <div class="sb-field">
+      <select id="sel-wall-mat">
+        <option value="drywall">Drywall (3 dB)</option>
+        <option value="glass">Glass (2 dB)</option>
+        <option value="glass_lowe">Low-E Glass (6 dB)</option>
+        <option value="wood">Wood Door (4 dB)</option>
+        <option value="concrete" selected>Concrete (12 dB)</option>
+        <option value="concrete_rebar">Concrete+Rebar (15 dB)</option>
+        <option value="brick">Brick (8 dB)</option>
+        <option value="metal">Metal/Elevator (20 dB)</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Coverage Dashboard -->
+  <div class="sb-section">
+    <div class="sb-title">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+      COVERAGE
+    </div>
+    <div class="coverage-bars">
+      <div class="cov-row"><span class="cov-dot" style="background:#22c55e"></span>Excellent (&gt;-50)<span class="cov-val" id="st-ex">—</span></div>
+      <div class="cov-row"><span class="cov-dot" style="background:#84cc16"></span>Good (-50 to -65)<span class="cov-val" id="st-gd">—</span></div>
+      <div class="cov-row"><span class="cov-dot" style="background:#eab308"></span>Fair (-65 to -75)<span class="cov-val" id="st-fr">—</span></div>
+      <div class="cov-row"><span class="cov-dot" style="background:#ef4444"></span>Weak (-75 to -85)<span class="cov-val" id="st-wk">—</span></div>
+      <div class="cov-row"><span class="cov-dot" style="background:#374151"></span>No Signal (&lt;-85)<span class="cov-val" id="st-no">—</span></div>
+    </div>
+    <div class="legend-bar"></div>
+    <div class="legend-labels"><span>-85 dBm</span><span>-50 dBm</span></div>
+  </div>
+
+  <!-- Client Density Planning -->
+  <div class="sb-section">
+    <div class="sb-title">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4-4v2"/><circle cx="9" cy="7" r="4"/></svg>
+      CLIENT DENSITY
+    </div>
+    <div class="ctrl-row">
+      <label>Density</label>
+      <select id="sel-density" class="ctrl-sel">
+        <option value="0">None</option>
+        <option value="0.05">Low (1/20m²)</option>
+        <option value="0.1" selected>Medium (1/10m²)</option>
+        <option value="0.2">High (1/5m²)</option>
+        <option value="0.33">Very High (1/3m²)</option>
+      </select>
+    </div>
+    <div id="client-summary" style="font-size:10px;color:#94a3b8;padding:4px 0"></div>
+  </div>
+
+  <!-- AP List -->
+  <div class="sb-section">
+    <div class="sb-title">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4-4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
+      PLACED APs <span class="count-badge" id="ap-count">0</span>
+    </div>
+    <div id="ap-list" class="item-list"></div>
+  </div>
+
+  <!-- Wall List -->
+  <div class="sb-section">
+    <div class="sb-title">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      WALLS <span class="count-badge" id="wall-count">0</span>
+    </div>
+    <div id="wall-list" class="item-list"></div>
+  </div>
+
+  <!-- AI Actions -->
+  <div class="sb-section">
+    <div class="sb-title ai-title">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a4 4 0 014 4v1a2 2 0 012 2v1a3 3 0 01-3 3H9a3 3 0 01-3-3V9a2 2 0 012-2V6a4 4 0 014-4z"/><path d="M9 18l-1 4M15 18l1 4M12 18v4"/></svg>
+      AI ACTIONS
+    </div>
+    <div class="ai-btns">
+      <button class="btn btn-ai" onclick="App.aiAutoPlan()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        AI Auto-Plan
+      </button>
+      <button class="btn btn-ai-sec" onclick="App.aiSmartAutoPlan()">⚡ Smart Auto-Place (Analysis-Based)</button>
+      <button class="btn btn-ai-sec" onclick="App.aiOptimize()">📊 AI Optimize</button>
+      <button class="btn btn-ai-sec" onclick="App.getFloorPlanFile()">🧱 AI Detect Walls</button>
+      <button class="btn btn-ai-sec" onclick="App.aiCoverageGap()">🎯 AI Gap Analysis</button>
+      <button class="btn btn-ai-sec" onclick="App.runChannelPlanner()">📡 Auto Channel Plan</button>
+      <button class="btn btn-ai-sec" onclick="App.generateDetailedReport()">📋 AI Coverage Report</button>
+    </div>
+  </div>
+
+  <!-- Floor Plan Analysis (auto-populated after upload) -->
+  <div class="sb-section">
+    <div class="sb-title">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+      FLOOR PLAN ANALYSIS
+    </div>
+    <div id="floor-info-panel" style="display:none"></div>
+  </div>
+
+  <!-- Floor Plan -->
+  <div class="sb-section">
+    <div class="sb-title">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+      FLOOR PLAN
+    </div>
+    <label class="btn btn-upload">
+      📎 Upload Floor Plan (Image / PDF)
+      <input type="file" id="fp-file" accept="image/*,.pdf,application/pdf" style="display:none">
+    </label>
+  </div>
+
+  <!-- Project Actions -->
+  <div class="sb-section">
+    <div class="sb-title">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
+      PROJECT
+    </div>
+    <div class="btn-grid">
+      <button class="btn" onclick="App.saveProject()">💾 Save</button>
+      <button class="btn" onclick="App.loadProject()">📂 Load</button>
+      <button class="btn" onclick="App.generateBOM()">📋 BOM</button>
+      <button class="btn" onclick="App.exportCSV()">📊 CSV</button>
+      <button class="btn" onclick="App.exportPDF()" style="background:linear-gradient(135deg,#dc2626,#b91c1c);color:#fff">📄 PDF Report</button>
+      <button class="btn btn-clear" onclick="App.clearAll()">🗑️ Clear All</button>
+    </div>
+  </div>
+</aside>
+
+<!-- ===== WORKSPACE ===== -->
+<div id="workspace">
+  <!-- KPI Strip -->
+  <div id="kpi-strip">
+    <div class="kpi-card">
+      <div class="kpi-icon blue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1.5 8.5C5.2 4.8 8.8 3 12 3s6.8 1.8 10.5 5.5"/><path d="M5 12c1.8-1.8 4.2-3 7-3s5.2 1.2 7 3"/><circle cx="12" cy="18" r="2"/></svg></div>
+      <div class="kpi-data"><div class="kpi-val" id="kpi-aps">0</div><div class="kpi-lbl">Access Points</div></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-icon green"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div>
+      <div class="kpi-data"><div class="kpi-val" id="kpi-coverage">—</div><div class="kpi-lbl">Coverage Quality</div></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-icon purple"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/></svg></div>
+      <div class="kpi-data"><div class="kpi-val" id="kpi-channels">—</div><div class="kpi-lbl">Channel Conflicts</div></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-icon orange"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="12" y1="3" x2="12" y2="21"/></svg></div>
+      <div class="kpi-data"><div class="kpi-val" id="kpi-walls">0</div><div class="kpi-lbl">Wall Segments</div></div>
+    </div>
+  </div>
+
+  <!-- Floor tabs -->
+  <div id="floor-bar">
+    <div id="floor-tabs"></div>
+    <button class="btn btn-xs" onclick="App.addFloor()" title="Add Floor">+ Floor</button>
+    <div style="flex:1"></div>
+    <div class="mode-indicator" id="mode-badge">Place AP</div>
+    <span class="ap-indicator" id="ap-badge">0 APs</span>
+  </div>
+
+  <!-- Main canvas area -->
+  <main id="main">
+    <div id="grid-bg" class="grid-bg"></div>
+    <img id="floor-img" draggable="false" style="display:none">
+    <div id="drop-hint">
+      <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#3b4d6a" stroke-width="1"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+      <div class="dh-title">Drop floor plan or click to place APs</div>
+      <div class="dh-sub">Supports PNG, JPG, PDF — Use sidebar for mode switching or AI auto-plan</div>
+      <div class="dh-center-btns">
+        <label class="dh-upload-btn" tabindex="0">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Upload Floor Plan
+          <input type="file" id="fp-file2" accept="image/*,.pdf,application/pdf" style="display:none">
+        </label>
+        <button class="dh-export-btn" onclick="App.exportPDF()" title="Export Customer-Ready PDF Report">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+          Export PDF Report
+        </button>
+      </div>
+      <div class="dh-keys">
+        <span class="key">A</span> Add AP
+        <span class="key">M</span> Move
+        <span class="key">D</span> Delete
+        <span class="key">W</span> Wall
+        <span class="key">R</span> Measure
+        <span class="key">I</span> Inspect
+        <span class="key">Ctrl+Z</span> Undo
+        <span class="key">Ctrl+Y</span> Redo
+      </div>
+    </div>
+    <!-- Floating action bar (always visible, over floor plan) -->
+    <div id="canvas-action-bar">
+      <label class="cab-btn cab-upload" tabindex="0" title="Upload Floor Plan">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Upload Floor Plan
+        <input type="file" id="fp-file3" accept="image/*,.pdf,application/pdf" style="display:none">
+      </label>
+      <button class="cab-btn cab-export" onclick="App.exportPDF()" title="Export Customer-Ready PDF">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        Export PDF
+      </button>
+    </div>
+    <div id="ap-layer"></div>
+    <canvas id="wall-canvas"></canvas>
+    <canvas id="heatmap-canvas"></canvas>
+    <div id="tooltip"></div>
+    <div id="inspect-panel"></div>
+    <div id="measure-panel" style="display:none"></div>
+    <div id="ctx-menu" style="display:none">
+      <div id="ctx-title" class="ctx-hdr"></div>
+      <div id="ctx-info-row" class="ctx-info"></div>
+      <div class="ctx-actions">
+        <button class="ctx-btn" onclick="App.ctxDuplicate()">Duplicate</button>
+        <button class="ctx-btn" onclick="App.ctxChangeModel()">Change Model</button>
+        <button class="ctx-btn" onclick="App.ctxSetHeight()">Set Height</button>
+        <button class="ctx-btn danger" onclick="App.ctxRemove()">Remove AP</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Status Bar -->
+  <div id="status-bar">
+    <span id="sb-scale">Scale: 0.10 m/px</span>
+    <span class="sb-sep">|</span>
+    <span id="sb-cursor">Cursor: —</span>
+    <span class="sb-sep">|</span>
+    <span id="sb-band">Band: 5 GHz</span>
+    <span class="sb-sep">|</span>
+    <span id="sb-env">Env: Office (n=3.0)</span>
+    <div style="flex:1"></div>
+    <span id="sb-floor">Floor 1</span>
+    <span class="sb-sep">|</span>
+    <span id="sb-dimensions">—</span>
+  </div>
+</div>
+</div>
+
+<!-- ===== CHAT PANEL ===== -->
+<div id="chat-panel">
+  <div id="chat-header" onclick="App.toggleChat()">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a4 4 0 014 4v1a2 2 0 012 2v1a3 3 0 01-3 3H9a3 3 0 01-3-3V9a2 2 0 012-2V6a4 4 0 014-4z"/><path d="M9 18l-1 4M15 18l1 4M12 18v4"/></svg>
+    <span>AI Assistant — DeepSeek V3</span>
+    <span class="chat-close">&times;</span>
+  </div>
+  <div id="chat-messages">
+    <div class="chat-msg ai">Hi! I'm your Meraki RF planning assistant. Ask me about AP placement, coverage optimization, channel planning, or Meraki best practices.</div>
+  </div>
+  <div id="chat-input-row">
+    <textarea id="chat-input" placeholder="Ask about RF planning... (e.g. '6 x MR46')" rows="1"></textarea>
+    <button id="chat-send">Send</button>
+  </div>
+  <div id="chat-chips" style="padding:4px 12px 8px;display:flex;gap:4px;flex-wrap:wrap">
+    <button class="chat-chip" onclick="document.getElementById('chat-input').value='Place 6 x MR46 evenly';App.sendChat()">6× MR46</button>
+    <button class="chat-chip" onclick="document.getElementById('chat-input').value='Optimize my current design';App.sendChat()">Optimize</button>
+    <button class="chat-chip" onclick="document.getElementById('chat-input').value='Generate coverage analysis';App.sendChat()">Coverage</button>
+    <button class="chat-chip" onclick="document.getElementById('chat-input').value='Suggest the best AP model for this space';App.sendChat()">Suggest AP</button>
+  </div>
+</div>
+
+<!-- Chat toggle FAB -->
+<button id="chat-fab" onclick="App.toggleChat()" title="AI Chat Assistant">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+</button>
+
+<!-- Keyboard shortcuts -->
+<script>
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+  if (e.ctrlKey && e.key === 'z') { e.preventDefault(); App.undo(); return; }
+  if (e.ctrlKey && e.key === 'y') { e.preventDefault(); App.redo(); return; }
+  const map = { a: 'add', d: 'del', w: 'wall', i: 'inspect', m: 'move', r: 'measure', c: 'calibrate' };
+  if (map[e.key]) App.setMode(map[e.key]);
+  if (e.key === 'Escape') {
+    document.getElementById('ctx-menu').style.display = 'none';
+    document.querySelectorAll('.modal-overlay').forEach(m => m.remove());
+  }
+});
+</script>
+
+<!-- JS Modules -->
+<script src="js/signal-model.js"></script>
+<script src="js/ap-manager.js"></script>
+<script src="js/heatmap.js"></script>
+<script src="js/wall-editor.js"></script>
+<script src="js/floor-manager.js"></script>
+<script src="js/inspect.js"></script>
+<script src="js/channel-planner.js"></script>
+<script src="js/ai-client.js"></script>
+<script src="js/project-io.js"></script>
+<script src="js/pdf-report.js"></script>
+<script src="js/tools.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
